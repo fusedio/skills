@@ -111,6 +111,8 @@ run = fused.h3.partition(
 
 **Engines:** the partition job runs as a `"small"` batch job by default, with no time limit. Pass `"medium"`, `"large"`, … for a bigger instance. `engine="realtime"` is limited to a few minutes and only suits small Parquet inputs: a `udf` or `era5` source raises with it. `read_engine` must be a batch instance; raise it for a UDF or ERA5 month that needs more memory.
 
+**Batch launches:** on a batch engine, one `partition` call with no `partition_by` dict is one partition job. A `partition_by` dict or list of dicts launches one partition job per combination, and a `udf` or `era5` source also launches read jobs, at `read_engine`. A few hundred combinations is a few hundred queued jobs. Start with the smallest engine that fits: leave `engine="small"` unless a run fails for memory, and use `engine="realtime"` for a small `parquet` input that finishes in a few minutes. Cancel the previous launch before relaunching (see the `fused-jobs` skill), and afterwards check `fused job list --status Pending` for jobs left waiting. `fused job` needs fused 2.10.1+; `fused-jobs` has the SDK route for older installs.
+
 Argument errors (`ValueError`/`TypeError`) are raised at the call. Data errors fail the run instead: a missing column, settings that differ from the existing manifest, null or out-of-range coordinates, or unsafe partition values. Read them with `run.tail()` or `run.errors()`.
 
 ### `partition_by`: folders and jobs
@@ -372,6 +374,16 @@ df = fused.h3.query(
 `fused.h3.query` raises these as `requests.HTTPError`, whose message does not include the code: read `e.response.status_code`.
 
 Other management calls: `fused.h3.indexed_files(path, *, prefix=None)` (iterator of indexed file paths) and `fused.h3.delete_index(path, *, prefix=None)`. These two still take `prefix=` (a folder under `path`, or a list for `delete_index`), not `subset=`. With `prefix`, `delete_index` drops only the index under those folders. The data files are never touched.
+
+### Retire a dataset
+
+Do these in order, so nothing is left running or queued against data that is gone:
+
+1. Cancel its live jobs (`fused-jobs`): list with `fused job list --status Pending --status In_Progress --name <name>`, then `fused job cancel <job_id> --yes` for each, or the SDK loop.
+2. Delete the data: `fused workbench files delete <output>` or `fused.api.delete("<output>", max_deletion_depth="unlimited")` (the default depth of 3 stops short of a deep partition tree).
+3. Delete its index: `fused.h3.delete_index(path)`. The data files are never touched by this call, so step 2 is separate.
+4. Remove the canvas nodes that read it: delete each node's source file and its entry in `canvas.toml`, plus any `edges` referencing it (see `canvas-toml`).
+5. Verify the queue is empty: `fused job list --status Pending --status In_Progress`.
 
 Every `fused.h3` function and argument: [API reference](https://docs.fused.io/python-sdk/api-reference/h3).
 
