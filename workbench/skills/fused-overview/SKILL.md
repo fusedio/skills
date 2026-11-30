@@ -129,3 +129,4 @@ results = pool.df()
 - `fused-h3` — H3 ingestion and querying with `fused.h3`
 - `fused-catalog` - satellite imagery and rasters as H3 cells, pixel chips or per-polygon stats with `fused.catalog`
 - `fused-runtime` — runtime packages and environment for UDFs
+- `fused-jobs` — listing, tailing and cancelling batch jobs with `fused job`

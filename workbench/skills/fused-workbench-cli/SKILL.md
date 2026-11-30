@@ -119,6 +119,8 @@ If a result looks wrong for this canvas (a UDF "not found" that exists on the ca
 | `udf-schema`   | Print the API schema for a UDF |
 | `whoami`       | Show info about the authenticated user (`--team` for the team) |
 
+Batch jobs are not under `fused workbench`. They are the top-level `fused job` group (`list`, `status`, `logs`, `cancel`, `metrics`; fused 2.10.1+). See the `fused-jobs` skill.
+
 ## `fused workbench canvas`
 
 Most canvas subcommands take a `CANVAS_REF` (name or ID) plus:
