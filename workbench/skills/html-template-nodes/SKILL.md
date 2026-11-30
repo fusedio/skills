@@ -282,7 +282,7 @@ onParams(fused.params.getAll());
 
 ## Iframe environment
 
-- `sandbox="allow-scripts"`: opaque origin, no cookies, no `localStorage`, no same-origin fetch to the app. All canvas communication goes through `fused.*`. Outbound `fetch` to HTTPS APIs that permit cross-origin requests (the sandbox sends `Origin: null`) and CDN scripts (`<script src="https://cdn.jsdelivr.net/...">`) work.
+- `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`: opaque origin, no cookies, no `localStorage`, no same-origin fetch to the app. All canvas communication goes through `fused.*`. Outbound `fetch` to HTTPS APIs that permit cross-origin requests (the sandbox sends `Origin: null`) and CDN scripts (`<script src="https://cdn.jsdelivr.net/...">`) work. A `target="_blank"` link or `window.open(url)` from a click opens a normal browser tab; `target="_top"` is blocked.
 - The host eats ctrl/cmd-wheel and pinch zoom; wheel scrolling inside the page works.
 - The iframe is a blank canvas: set `body` margin, font, background, and color explicitly. Prefer CSS variables on `:root`.
 - The iframe fills the node (`width` × `height` from `canvas.toml`). Size the node to the content; start around 800×600 for a dashboard.
