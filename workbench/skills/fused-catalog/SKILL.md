@@ -136,4 +136,19 @@ The `explode` makes one row per field and date.
 - Several polygons give a GeoDataFrame for every output: one row per polygon, in order, its own columns (a name clash gets `_input`), then each output column as a list. Each must be a Polygon: `explode()` multi-part ones first. `sql` there sees `system_index`, the polygon's position: keep it in the select to get the lists back per polygon; without it the result is one plain DataFrame.
 - Rows add up: one per cell per scene. Narrow `time`, use `composite`, or aggregate with `sql=` to stay inside the UDF time limit.
 
+## Rebuilding the index
+
+New imagery shows up in `list()` and `imagery()` only after the catalog's index is rebuilt. Only platform administrators can run or read it; anyone else gets an error.
+
+```python
+run = fused.catalog.index()        # starts a run and returns at once
+run.tail()                         # follow its logs
+run.wait().result()                # one row: generation, files, row_groups, rows, reused_files, index_bytes, seconds
+fused.catalog.index_status()       # one row: path, status ("indexing" or "ready"), indexing, job_id, generation, files, row_groups, rows, bbox_columns, columns, last_run_finished_at
+```
+
+- A rerun is incremental: files unchanged since the last run are not read again. `redo=True` reads every file again.
+- `engine="realtime"` or a batch instance type such as `engine="medium"` for a large folder; the server's default otherwise.
+- `index_status()` is empty (same columns) when the catalog has never been indexed and no run is in progress; while the first run is in progress, the fields describing the index are None.
+
 To browse collections on a canvas and copy a working call, use the `data-catalog` widget (`json-ui-schemas`).
