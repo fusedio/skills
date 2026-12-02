@@ -387,10 +387,6 @@ Do these in order, so nothing is left running or queued against data that is gon
 
 Every `fused.h3` function and argument: [API reference](https://docs.fused.io/python-sdk/api-reference/h3).
 
-## Older APIs
+## Older API
 
-These are still exported but write a different layout (no `_manifest.json`, extra `_sample`/`_overview` files). Build new datasets with `partition`; reach for these only when maintaining a dataset built with them:
-
-- `fused.h3.run_ingest_raster_to_h3(input_path, output_path, metrics="cnt", res=None, ...)`: GeoTIFF → hex with `_sample` and `_overview/` files, run as distributed jobs.
-- `fused.h3.run_partition_to_h3(...)`: re-partitions data that already has a `hex` column, in the same layout.
-- `fused.h3.read_hex_table(dataset_path, hex_ranges_list, ...)` and `persist_hex_table_metadata` / `read_hex_table_with_persisted_metadata`: range reads over those datasets.
+`fused.h3.run_ingest_raster_to_h3(input_path, output_path, metrics="cnt", res=None, ...)` is still exported but writes a different layout (no `_manifest.json`, extra `_sample`/`_overview` files): GeoTIFF → hex, run as distributed jobs. Build new datasets with `partition`; reach for it only when maintaining a dataset built with it.
