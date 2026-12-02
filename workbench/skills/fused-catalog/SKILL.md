@@ -16,17 +16,19 @@ fused.catalog.imagery(
 
 ## Collections
 
-`fused.catalog.list()` has one row per collection: `name` (pass it as `collection`), `title`, `bands`, `time_min`, `time_max`, `cadence` (`sub-daily`, `daily`, `weekly`, `monthly`, `yearly` or `static`), `resolution_m`, `mask_band` (the band `mask_clouds` masks by, null when there is none) and `unreadable_reason` (null when `imagery` can read it). Keep the readable ones with `df[df.unreadable_reason.isna()]`.
+`fused.catalog.list()` has one row per collection: `name` (pass it as `collection`), `title`, `bands`, `time_min`, `time_max`, `cadence` (`sub-daily`, `daily`, `weekly`, `monthly`, `yearly` or `static`), `resolution_m`, `mask_band` (the band `mask_clouds` masks by, null when there is none) and `unreadable_reason` (null when `imagery` can read it). `bands` lists a file that stores several bands per pixel as `<asset>_b1` to `<asset>_bN`. Keep the readable ones with `df[df.unreadable_reason.isna()]`.
 
 - `hls2-s30` (Sentinel-2) and `hls2-l30` (Landsat): 30 m, bands such as `red`, `green`, `blue`, `nir`, `swir1`, `swir2` as int16 reflectance scaled by 10,000 (-9999 no data), plus the `fmask` cloud mask.
-- Always pass `bands=`: the default is every band sorted by name, the mask band and view angles included.
+- Sentinel-2 L2A reflectance is int16 scaled by 10,000 with -9999 for no data, the same in every scene whatever its processing baseline (the baseline offset is already removed).
+- Every band of a scene comes on one pixel grid, its finest band's: a coarser band (Sentinel-2's 20 m bands next to its 10 m ones) is sampled at each pixel centre.
+- Always pass `bands=`: the default is every band of the scenes found, sorted by name, the mask band and view angles included. The result has exactly the bands asked as columns, even when no scene is found. A band of a multi-band file is asked as `"<asset>_b<k>"` (from 1); the asset name alone, or a number the file does not have, is refused with the names to use.
 - Elevation, land cover and other rasters read the same way: `fused.catalog.imagery("cop-dem-glo-30", bounds)` returns `hex`, `data`.
 
 ## Arguments
 
 - `bounds`: a box `(west, south, east, north)` in EPSG:4326, a shapely geometry or a GeoJSON geometry (at most 100,000 vertices). For several polygons, a GeoDataFrame, GeoSeries, list of shapely geometries or GeoJSON FeatureCollection (at most 4,096): every output then works per polygon. A frame in another CRS is reprojected to EPSG:4326 for the call and returned as given.
 - `time`: `"2025"`, `"2025-06"`, `"2025-06-03"`, `"2025-04/2025-09"` or a `(start, end)` pair with `None` for an open end; inclusive.
-- `mask_clouds`: masks cloud and cloud-shadow pixels by the collection's `mask_band`: `fmask` for HLS (cloud, adjacent to cloud, shadow), `SCL` for Sentinel-2 L2A, `qa_pixel` for Landsat Collection 2, `mask` for ALOS PALSAR (layover, shadowing). Cirrus, snow and water are not masked. Off by default for hex and chip, on for stats. `mask_clouds=True` on a collection with no `mask_band` is an error; stats reads such a collection unmasked.
+- `mask_clouds`: masks cloud and cloud-shadow pixels by the collection's `mask_band`: `fmask` for HLS (cloud, adjacent to cloud, shadow), `SCL` for Sentinel-2 L2A, `qa_pixel` for Landsat Collection 2, `mask` for ALOS PALSAR (layover, shadowing). `SCL` also masks thin cirrus; snow, water and other collections' cirrus are not masked. A mask coarser than the bands (the 20 m `SCL` under 10 m bands) masks them pixel by pixel. Off by default for hex and chip, on for stats. `mask_clouds=True` on a collection with no `mask_band` is an error; stats reads such a collection unmasked.
 - `max_cloud_pct`: drops a scene whose masked pixels are more than this percentage of its pixels with data in the area (each polygon on its own). Default 100 keeps every scene.
 - `composite` and `reducer`: one value per period instead of per scene (see Composites).
 - `sql`: DuckDB over the result (table `df`) before it is returned, e.g. `sql="select system_time_start, avg(nir) nir from df group by 1"`.
@@ -36,7 +38,7 @@ fused.catalog.imagery(
 | `output=` | One row per | Use for |
 |---|---|---|
 | `"hex"` (default) | H3 cell and scene | maps, joins and aggregation on H3 |
-| `"chip"` | scene and tile | pixel arrays (numpy) |
+| `"chip"` | scene | pixel arrays (numpy) |
 | `"stats"` | polygon, with a list per date | per-field time series |
 
 ## H3 cells
@@ -71,7 +73,7 @@ def udf(bounds: fused.types.Bounds = [-95.32, 40.68, -95.30, 40.70]):
     return np.where(red == -9999, np.nan, (nir - red) / (nir + red))
 ```
 
-- Columns `id`, `system_time_start`, `tile`, `epsg`, `crs` (`"EPSG:<code>"` or a PROJ string, for `pyproj.CRS`), `geotransform` (GDAL order, in `crs`), `corners` (lon/lat of the top-left, top-right, bottom-right and bottom-left corners, eight floats), `h`, `w`, and one bytes column per band. Masked pixels and pixels outside a geometry are no data (-9999 for reflectance); with masking, scenes with no clear pixel are dropped.
+- Columns `id`, `system_time_start`, `tile`, `crs` (the grid's coordinate system: `"EPSG:<code>"` or the PROJ string of a user-defined system, for `pyproj.CRS`; there is no `epsg` column), `geotransform` (GDAL order, in `crs`), `corners` (lon/lat of the top-left, top-right, bottom-right and bottom-left corners, eight floats), `h`, `w`, and one bytes column per band. Masked pixels and pixels outside a geometry are no data (-9999 for reflectance); with masking, scenes with no clear pixel are dropped. Every scene of one tile has the same window, on the grid of its finest band.
 - With `composite="all", reducer="median"` (a cloud-free median), the rows are per `system_time_start` and grid and the bands decode with `"<f4"`, NaN for no data.
 
 ## Zonal statistics
