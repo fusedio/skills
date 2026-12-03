@@ -83,7 +83,7 @@ Zonal statistics of fused.catalog imagery over polygons from an upstream node, s
       }
     },
     "time": {
-      "description": "Date range \"start/end\" for time series collections. Defaults to the last 90 days. Static and yearly products read every date they have.",
+      "description": "Date range \"start/end\" for time series collections, or \"3m\", \"12m\" or \"ytd\" for the last 3 months, the last 12 months or the year to date, counted from the day the widget opens. Defaults to the last 90 days. A dataset that is no time series reads every date it has: one value per year, from the latest pixels of the year, when it has several dates (yearly products, and surveys such as NAIP whose places are flown on different dates). A date that is not a real day, a start after the end, or dates wholly outside what every time series dataset covers block Run with a message saying so (the last one names the dates a dataset has).",
       "type": "string"
     },
     "composite": {
@@ -121,12 +121,79 @@ Zonal statistics of fused.catalog imagery over polygons from an upstream node, s
       "minimum": 0,
       "maximum": 100
     },
+    "input": {
+      "description": "Name of the connected node (or published SQL source) to read the polygons from when several are connected. Defaults to the most recently connected one. Ignored when sql or url is set.",
+      "type": "string"
+    },
+    "view": {
+      "description": "What the widget shows next to its settings: \"map\" (polygons coloured by the picked statistic), \"table\" or \"chart\". Defaults to \"map\".",
+      "type": "string",
+      "enum": [
+        "map",
+        "table",
+        "chart"
+      ]
+    },
+    "metric": {
+      "description": "The statistic the map, table and chart show once results are in, e.g. { \"collection\": \"hls2-s30\", \"band\": \"nir\", \"stat\": \"mean\" }. Defaults to the first band and statistic of the first dataset.",
+      "type": "object",
+      "properties": {
+        "collection": {
+          "type": "string"
+        },
+        "band": {
+          "type": "string"
+        },
+        "stat": {
+          "type": "string",
+          "enum": [
+            "mean",
+            "std",
+            "min",
+            "max"
+          ]
+        }
+      },
+      "required": [
+        "collection",
+        "band",
+        "stat"
+      ]
+    },
+    "basemap": {
+      "description": "Mapbox style URL of the map's basemap. Defaults to the light or dark style of the app theme.",
+      "type": "string"
+    },
+    "centerLng": {
+      "description": "Map centre longitude. With centerLat set, the map shows centerLng, centerLat and zoom and does not fit the polygons; without them it fits the polygons whenever they change.",
+      "type": "number"
+    },
+    "centerLat": {
+      "description": "Map centre latitude. With centerLng set, the map shows centerLng, centerLat and zoom and does not fit the polygons; without them it fits the polygons whenever they change.",
+      "type": "number"
+    },
+    "zoom": {
+      "description": "Map zoom with centerLng and centerLat. Defaults to 2.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 22
+    },
+    "legendPosition": {
+      "description": "Corner of the map the colour legend sits in: \"top-left\", \"top-right\", \"bottom-left\" or \"bottom-right\". Defaults to \"bottom-right\".",
+      "type": "string",
+      "enum": [
+        "top-left",
+        "top-right",
+        "bottom-left",
+        "bottom-right"
+      ]
+    },
     "style": {
       "description": "CSS string for the outer element.",
       "type": "string"
     }
   },
-  "description": "Analytics over polygons. Zonal statistics: for each polygon of the node connected to it (a GeoJSON file, GeoParquet, a UDF returning a GeoDataFrame or a widget publishing a SQL source; or the sql or url when set), and each picked fused.catalog imagery dataset, the reader computes the mean, standard deviation, min and max of the chosen bands over the polygon's pixels for every date or composite period, with clouds masked. Settings sit in rows that open one at a time: datasets with their bands (true colour bands by default), statistics (mean and standard deviation by default), dates, composite and a cloud cover limit. Values are scaled to the units the catalog lists (reflectance for HLS and Landsat). Results show as a map coloured by the picked statistic and date, a table, and a chart of the median and middle 50% of all polygons over time with up to 5 picked polygons (click them on the map or in the table). Downloads (CSV, or GeoParquet with geometry) keep every input column and add zone_id, the input row number, with a row per polygon and date. Multi-part polygons are skipped; a single-part MultiPolygon is read as its polygon. Up to 4096 polygons go in one request and more are sent in batches.\n\n## Example\n\n```json\n{ \"type\": \"analytics\", \"props\": { \"sql\": \"SELECT * FROM {{fields}}\", \"collections\": [\"hls2-s30\", \"sentinel-1-rtc\"], \"style\": \"height: 640px\" } }\n```"
+  "description": "Analytics over polygons. Zonal statistics: for each polygon of the node connected to it (a GeoJSON file, GeoParquet, a UDF returning a GeoDataFrame or a widget publishing a SQL source; or the sql or url when set), and each picked fused.catalog imagery dataset, the reader computes the mean, standard deviation, min and max of the chosen bands over the polygon's pixels for every date or composite period, with clouds masked. Settings sit in rows that open one at a time: datasets with their bands (true colour bands by default), statistics (mean and standard deviation by default), dates, composite and a cloud cover limit. Values are scaled to the units the catalog lists (reflectance for HLS and Landsat). Results show as a map coloured by the picked statistic and date (with a place search, Fit to polygons under the zoom buttons, flying there as a fused-map does, and the colour scale in a legend that its button opens and closes, in the legendPosition corner), with a time bar under it when there are several dates (play, previous and next, the date with its median and how many polygons it covers, and a small chart of the median, the middle 50% and the picked polygons over time that a click moves to a date; the map opens on the latest date covering nearly as many polygons as the best one), a table, and a chart of the median and middle 50% of all polygons over time with up to 5 picked polygons (click them on the map or in the table). Downloads (CSV, or GeoParquet with geometry) keep every input column and add zone_id, the input row number, with a row per polygon and date. Multi-part polygons are skipped; a single-part MultiPolygon is read as its polygon. Up to 4096 polygons go in one request and more are sent in batches. Below Run, the settings show the code: a UDF that computes the same statistics with fused.catalog.imagery(output=\"stats\"), one call per dataset (in batches above 4096 polygons), reading the polygons from the same node, URL or SQL with its $params filled in, ready to copy; a source another widget publishes has no code. On the viewer's own canvas every change to the settings, the view, the picked statistic, the basemap and the map camera (once a pan, zoom or search settles; Fit to polygons removes it) is written into these props, and a value typed into these props wins over a change not yet written, so the widget opens the same way after a reload; elsewhere (a shared view, someone else's canvas) changes last for the session only. Results are not saved: Run computes them again.\n\n## Example\n\n```json\n{ \"type\": \"analytics\", \"props\": { \"sql\": \"SELECT * FROM {{fields}}\", \"collections\": [\"hls2-s30\", \"sentinel-1-rtc\"], \"bands\": { \"hls2-s30\": [\"red\", \"nir\"] }, \"stats\": [\"mean\"], \"time\": \"2025-04-01/2025-09-30\", \"composite\": \"month\", \"view\": \"chart\", \"metric\": { \"collection\": \"hls2-s30\", \"band\": \"nir\", \"stat\": \"mean\" }, \"centerLng\": -121.75, \"centerLat\": 38.55, \"zoom\": 12, \"style\": \"height: 640px\" } }\n```"
 }
 ~~~
 
@@ -482,8 +549,110 @@ Browse fused.catalog collections, preview one on a map over time and copy the co
       ]
     },
     "collection": {
-      "description": "A collection to open on load, by id (e.g. \"hls2-s30\"). Accepts a $param reference. Omit it to start on the list of collections.",
+      "description": "The open collection, by id (e.g. \"hls2-s30\"). Accepts a $param reference, which the widget never overwrites. Omit it to start on the list of collections.",
       "type": "string"
+    },
+    "settingsFor": {
+      "description": "The collection the saved settings belong to. The widget writes it with the settings when collection is a $param or {{udf}} reference. While it names a collection other than the open one (the reference now gives another value, or a collection id was typed over the reference), the saved settings are ignored, the open collection shows its defaults, and its first change replaces them.",
+      "type": "string"
+    },
+    "visualize": {
+      "description": "What the open collection draws: one of its visuals by name (e.g. \"True colour\") or one of its bands by name. Defaults to its first visual.",
+      "type": "string"
+    },
+    "time": {
+      "description": "Dates the open collection reads, \"YYYY-MM-DD/YYYY-MM-DD\". Defaults to its example range. A date that is not a real day, a start after the end, or dates wholly outside what the collection covers show a message under the dates (the last one names the dates it has) and nothing loads until they are fixed.",
+      "type": "string"
+    },
+    "composite": {
+      "description": "Period the reader reduces scenes to, or \"none\" for every scene. Defaults to \"weekly\" for daily and weekly collections and \"none\" for the rest; yearly collections take \"none\" or \"all\".",
+      "type": "string",
+      "enum": [
+        "none",
+        "day",
+        "weekly",
+        "biweekly",
+        "month",
+        "year",
+        "all"
+      ]
+    },
+    "reducer": {
+      "description": "How a composite period combines its scenes. Defaults to \"first\" for class bands and \"median\" for the rest.",
+      "type": "string",
+      "enum": [
+        "median",
+        "mean",
+        "min",
+        "max",
+        "first",
+        "last"
+      ]
+    },
+    "maskClouds": {
+      "description": "Mask the pixels the collection's cloud mask band marks. Only for collections with one. Defaults to false.",
+      "type": "boolean"
+    },
+    "maxCloudPct": {
+      "description": "With maskClouds, skip scenes cloudier than this percentage. Defaults to 100.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "output": {
+      "description": "\"pixels\" draws the image, \"h3\" the H3 cells. Defaults to \"pixels\".",
+      "type": "string",
+      "enum": [
+        "pixels",
+        "h3"
+      ]
+    },
+    "h3Res": {
+      "description": "H3 resolution for the h3 output: from two levels finer than the data's own (each cell takes the pixel under its centre) to three coarser. Omit it for the data's own resolution.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "basemap": {
+      "description": "Basemap under the imagery. Defaults to \"map\".",
+      "type": "string",
+      "enum": [
+        "map",
+        "satellite"
+      ]
+    },
+    "centerLng": {
+      "description": "Map centre longitude. With centerLat set, the map opens at centerLng, centerLat and zoom; without them it opens on the drawn area or the collection's example area.",
+      "type": "number"
+    },
+    "centerLat": {
+      "description": "Map centre latitude. With centerLng set, the map opens at centerLng, centerLat and zoom; without them it opens on the drawn area or the collection's example area.",
+      "type": "number"
+    },
+    "zoom": {
+      "description": "Map zoom with centerLng and centerLat. Defaults to 2.",
+      "type": "number"
+    },
+    "area": {
+      "description": "The drawn polygon the reader reads inside, as a closed ring of [lng, lat] points. Omit it to read the map view.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "autoRun": {
+      "description": "Load every pan, zoom or setting change straight away instead of on Run. Defaults to false.",
+      "type": "boolean"
     },
     "param": {
       "description": "Canvas parameter the widget writes with what the open collection shows: { collection, bounds: [west, south, east, north] or the drawn GeoJSON polygon, time: \"start/end\" or null, bands: [...], mask_clouds, max_cloud_pct when below 100, and composite and reducer when one is picked }. A UDF downstream can pass it to fused.catalog.imagery.",
@@ -494,7 +663,7 @@ Browse fused.catalog collections, preview one on a map over time and copy the co
       "type": "string"
     }
   },
-  "description": "Browses the datasets fused.catalog serves and previews one. The list shows every collection the reader can read with a thumbnail, its resolution, time range and bands, by category and search. Opening a collection draws its pixels over the map view straight from the reader (no UDF runs), steps through the scenes of a date range (the last 6 months of a time series by default) on a time bar with the band's mean over time, and gives the UDF code that reads the same area, dates and bands, ready to copy. The Output toggle (Pixels / H3) switches both the map and the code: H3 draws the reader's H3 cells at the data's resolution (the coarsest whose cells are no larger than a pixel: 12 for 30 m, 13 for 10 m), and the code passes that h3_res. Composite (a weekly median by default for HLS, Landsat, Sentinel-1 and daily sea surface temperature, None for the rest; Daily, Weekly, Biweekly, Monthly, Yearly or Full range, None or Full range for yearly products, by Median, Mean, Min, Max, First or Last) has the reader reduce the scenes to one image per period, and the code passes that composite and reducer. A collection with a cloud mask band (mask_band in the list) has Mask clouds: the reader masks the pixels that band marks and Max cloud skips scenes cloudier than it, and the code passes mask_clouds and max_cloud_pct. The pencil under the zoom buttons draws a polygon (click its points, then double-click or click the first point; Esc cancels): the reader reads only inside it instead of the map view, and the code passes that geometry; the bin clears it and goes back to the view. The download button below them saves each loaded image, styled as on the map, as a PNG in one zip, or with H3 the Parquet the reader returned, named by collection, output and dates. The code always reads what Run loads. The basemap is Map or Satellite. Auto-run is off by default: the opening view loads, then Run loads the current view (a zoomed-in part of the loaded area too), or every pan, zoom or setting change loads straight away once Auto-run is on; the dotted outline marks the loaded area.\n\n## Example\n\n```json\n{ \"type\": \"data-catalog\", \"props\": { \"style\": \"height: 720px\" } }\n```\n\nOpen one collection and share what it shows:\n\n```json\n{ \"type\": \"data-catalog\", \"props\": { \"collection\": \"hls2-s30\", \"param\": \"imagery\" } }\n```"
+  "description": "Browses the datasets fused.catalog serves and previews one. The list shows every collection the reader can read with a thumbnail, its resolution, time range and bands, by category and search. Opening a collection draws its pixels over the map view straight from the reader (no UDF runs), steps through the scenes of a date range (the last 6 months of a time series by default) on a time bar with the band's mean over time, and gives the UDF code that reads the same area, dates and bands, ready to copy. The Output toggle (Pixels / H3) switches both the map and the code: H3 draws the reader's H3 cells at the data's resolution (the coarsest whose cells are no larger than a pixel: 12 for 30 m, 13 for 10 m), and the code passes that h3_res. Composite (a weekly median by default for HLS, Landsat, Sentinel-1 and daily sea surface temperature, None for the rest; Daily, Weekly, Biweekly, Monthly, Yearly or Full range, None or Full range for yearly products, by Median, Mean, Min, Max, First or Last) has the reader reduce the scenes to one image per period, and the code passes that composite and reducer. A collection with a cloud mask band (mask_band in the list) has Mask clouds: the reader masks the pixels that band marks and Max cloud skips scenes cloudier than it, and the code passes mask_clouds and max_cloud_pct. The pencil above the zoom buttons draws a polygon (click its points, then double-click or click the first point; Esc cancels): the reader reads only inside it instead of the map view, and the code passes that geometry; the bin clears it and goes back to the view. The download button below them saves each loaded image, styled as on the map, as a PNG in one zip, or with H3 the Parquet the reader returned, named by collection, output and dates. The code always reads what Run loads. The basemap is Map or Satellite. The map has a place search, and Fit to area under the zoom buttons. On the viewer's own canvas, opening a collection writes it and all its settings into these props, every change to the settings, the basemap, the drawn area and the map camera (once a pan, zoom or search settles; Fit to area removes it) is written too, and Back removes them; a value typed into these props wins over a change not yet written, so the widget opens the same way after a reload. When a $param or {{udf}} sets the collection, a new value of it opens that collection, and the settings are saved with settingsFor naming the collection they belong to, so another collection opens with its own defaults. A collection opened from the list while the collection is such a reference lasts for the session only: its changes and Back write nothing. Elsewhere (a shared view, someone else's canvas) changes last for the session only. Auto-run is off by default: the opening view loads, then Run loads the current view (a zoomed-in part of the loaded area too), or every pan, zoom or setting change loads straight away once Auto-run is on; the dotted outline marks the loaded area.\n\n## Example\n\n```json\n{ \"type\": \"data-catalog\", \"props\": { \"style\": \"height: 720px\" } }\n```\n\nOpen one collection and share what it shows:\n\n```json\n{ \"type\": \"data-catalog\", \"props\": { \"collection\": \"hls2-s30\", \"param\": \"imagery\" } }\n```"
 }
 ~~~
 
@@ -1385,20 +1554,20 @@ Interactive map with tile, UDF and SQL layers.
                   "extent": {
                     "description": "[west, south, east, north] the overview looks up files in, with west < east (boxes crossing the antimeridian are not supported). Row tiles are also confined to it: none are requested outside it. Cells are drawn only inside it, in the overview and in rows, by cell centre. Defaults to the whole world.",
                     "type": "array",
-                    "items": {
-                      "0": {
+                    "items": [
+                      {
                         "type": "number"
                       },
-                      "1": {
+                      {
                         "type": "number"
                       },
-                      "2": {
+                      {
                         "type": "number"
                       },
-                      "3": {
+                      {
                         "type": "number"
                       }
-                    }
+                    ]
                   },
                   "chunkMinZoom": {},
                   "mode": {},
@@ -2223,20 +2392,20 @@ Interactive map with tile, UDF and SQL layers.
                                 "extent": {
                                   "description": "[west, south, east, north] the overview looks up files in, with west < east (boxes crossing the antimeridian are not supported). Row tiles are also confined to it: none are requested outside it. Cells are drawn only inside it, in the overview and in rows, by cell centre. Defaults to the whole world.",
                                   "type": "array",
-                                  "items": {
-                                    "0": {
+                                  "items": [
+                                    {
                                       "type": "number"
                                     },
-                                    "1": {
+                                    {
                                       "type": "number"
                                     },
-                                    "2": {
+                                    {
                                       "type": "number"
                                     },
-                                    "3": {
+                                    {
                                       "type": "number"
                                     }
-                                  }
+                                  ]
                                 },
                                 "chunkMinZoom": {},
                                 "mode": {},
@@ -2692,6 +2861,22 @@ Interactive map with tile, UDF and SQL layers.
         "bottom-left",
         "bottom-right"
       ]
+    },
+    "debug": {
+      "description": "Debug aids for the map's tile layers, all off by default. The sidebar's Settings \u2192 Debug switches write them.",
+      "type": "object",
+      "properties": {
+        "showTileTimings": {
+          "default": false,
+          "description": "Debug view for tile layers: overlay load time over each tile (in red when it failed). Hovering an outlined tile shows where the time went (server startup and cold start, compute, serialize, network) and a failed tile's error. The sidebar's Settings \u2192 Debug \u2192 Tile timings switch writes it. To read tile performance as text, use logTileResults.",
+          "type": "boolean"
+        },
+        "logTileResults": {
+          "default": false,
+          "description": "Write a line to the widget's runtime log for every tile a tile layer loads: the layer, the tile's z/x/y, its load time and, where the server reports it, the timing split (startup, cold start, compute, cached). The log keeps only its latest 50 entries, so turn this on to read tile performance and off again when done. Failed tiles are always logged with their error.",
+          "type": "boolean"
+        }
+      }
     },
     "param": {
       "description": "Canvas parameter name to sync viewport bounds [west, south, east, north]",
