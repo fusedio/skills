@@ -273,6 +273,7 @@ onParams(fused.params.getAll());
 ```
 
 - The map writes `bounds` as one `[w, s, e, n]` array and the `h3-query` bbox props each take one number, so the page splits it into `w`/`s`/`e`/`n`. Both widgets run in this node, so the `h3-query` sees the page's params with no edge. Each new bbox aborts the query in flight and fetches again; `autoSendDebounceMs` spaces the fetches, `minZoom` caps the area, `maxPages` caps the rows.
+- A page that stops writing `w`/`s`/`e`/`n` once the view is too wide leaves the layer drawing the last bbox's rows. Give the layer `visibleMinZoom` and make the page's cutoff that same zoom, computed from `bounds` and the map element's width (`log2(360 * width / (512 * (e - w)))`), so the layer and the page's stats switch together.
 - To use a UDF instead, replace the h3-query with a `udf` layer (`{ "type": "h3", "udf": "{{my_udf?bbox=$bounds}}", "h3Column": "hex" }`) and an edge from the UDF node. It re-runs when `bounds` changes; the array arrives as `w,s,e,n`.
 - Send every query through `q()`: write params as `@name` and the layer as `{layer}`; `q()` turns them into `$name` and `{{calls}}` at runtime. Written literally, `$name` and `{{...}}` are substituted before the script runs.
 - Re-query only when the layer's `version` or a filter changes, never on a timer. A pan refetches, which bumps `version`. `refresh()` keeps one query in flight (`busy` / `again`); `detail()` passes `key`, so a newer click supersedes the older call.
