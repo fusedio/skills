@@ -111,6 +111,8 @@ def udf():
 
 The `explode` makes one row per field and date.
 
+On a canvas, the `analytics` widget runs this over an upstream node's polygons (`json-ui-schemas`).
+
 ## Composites
 
 `composite` reduces the scenes of each period to one value per cell, pixel or polygon. `system_time_start` is a UTC timestamp of the period's start, as Earth Engine's `system:time_start`:

@@ -137,6 +137,7 @@ def udf():
     common = fused.load("my_other_udf")
     return common.some_function()
 ```
+From a team canvas: `fused.load("team/<udf>", collection_name="<canvas>")`.
 
 For loading a UDF from GitHub, prefer specifying its Git SHA. Prefer using the latest Git SHA - do not guess an SHA - in the following format:
 ```python
