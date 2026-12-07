@@ -87,6 +87,7 @@ Input widgets set canvas params (edge: widget → UDF). Output widgets show a UD
   - A map fills its node (`"style": "height:100%"`) with a perceptual palette (`Viridis`, `Magma`, `Global Warming`, `SunsetDark`, ...) on a column whose values spread across the scale, `opacity` 0.8, hex `coverage` 0.9, `basemapGroups: {"aboveData": ["label"]}` so place names read over the data, and a legend with a title. Numbers the user asks for go in a small card beside the map (`metric` with `size` 16).
   - To draw an indexed H3 dataset, use a `fused-map` layer of type `fused-hex` (tiles, pan-aware), or an `h3-query` widget's result as a layer (`data: "{{name}}"`, refetched only when its params change): see the `fused-h3` skill's `map.md`.
   - For several resolutions of one dataset, one per zoom band (coarse aggregates zoomed out, fine cells zoomed in), use one layer of type `composite` with `levels`, each an ordinary layer of any type, not several zoom-gated layers: it swaps levels without the map going blank. Rules and pitfalls: `map.md`, "Level of detail".
+- **Imagery:** `data-catalog` (browse `fused.catalog` collections), `analytics` (zonal statistics over an upstream node's polygons)
 - **Meta / advanced:** `widget-builder`, `transformer`, `ai-chat`
 
 ## `html` and `iframe` widgets vs an HTML template node
