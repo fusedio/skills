@@ -137,6 +137,8 @@ On a canvas, the `analytics` widget runs this over an upstream node's polygons (
 - Without `time`, hex reads every date and has no `system_time_start` column.
 - Several polygons give a GeoDataFrame for every output: one row per polygon, in order, its own columns (a name clash gets `_input`), then each output column as a list. Each must be a Polygon: `explode()` multi-part ones first. `sql` there sees `system_index`, the polygon's position: keep it in the select to get the lists back per polygon; without it the result is one plain DataFrame.
 - Rows add up: one per cell per scene. Narrow `time`, use `composite`, or aggregate with `sql=` to stay inside the UDF time limit.
+- Each request must answer in 50 s (else `504 deadline`), and stats time grows with fields times dates: measured, 1,000 fields over a year took 25-37 s, 3,000 over three months about 20 s, and two years of 500 fields timed out. Keep a call to a year or less and set `max_workers` to about fields / 1,000 for a year (fields / 3,000 for three months), so each request stays near those sizes and they run at once (3,000 fields: 18 s with `max_workers=4`, 25-52 s with 1).
+- One call sends at most 100 requests and returns every result at once in the calling process: past about 100,000 fields over a year, loop over groups of nearby fields and write each result out before the next.
 
 ## Rebuilding the index
 
