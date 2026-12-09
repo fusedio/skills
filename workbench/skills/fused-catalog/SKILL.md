@@ -10,7 +10,7 @@ description: Read satellite and raster collections in a UDF with `fused.catalog`
 ```python
 fused.catalog.imagery(
     collection, bounds, time=None, bands=None, mask_clouds=None, h3_res=None, sql=None, *,
-    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, return_timings=False,
+    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, max_workers=1, return_timings=False,
 )
 ```
 
@@ -26,7 +26,7 @@ fused.catalog.imagery(
 
 ## Arguments
 
-- `bounds`: a box `(west, south, east, north)` in EPSG:4326, a shapely geometry or a GeoJSON geometry (at most 100,000 vertices). For several polygons, a GeoDataFrame, GeoSeries, list of shapely geometries or GeoJSON FeatureCollection (at most 4,096): every output then works per polygon. A frame in another CRS is reprojected to EPSG:4326 for the call and returned as given.
+- `bounds`: a box `(west, south, east, north)` in EPSG:4326, a shapely geometry or a GeoJSON geometry (at most 100,000 vertices). For several polygons, a GeoDataFrame, GeoSeries, list of shapely geometries or GeoJSON FeatureCollection: every output then works per polygon. Past 4,096 polygons or a few hundred thousand vertices, one call reads nearby polygons together in up to 100 requests, one at a time unless `max_workers` is raised; `max_workers=N` also splits polygons that fit one request into N requests run at once. A frame in another CRS is reprojected to EPSG:4326 for the call and returned as given.
 - `time`: `"2025"`, `"2025-06"`, `"2025-06-03"`, `"2025-04/2025-09"` or a `(start, end)` pair with `None` for an open end; inclusive.
 - `mask_clouds`: masks cloud and cloud-shadow pixels by the collection's `mask_band`: `fmask` for HLS (cloud, adjacent to cloud, shadow), `SCL` for Sentinel-2 L2A, `qa_pixel` for Landsat Collection 2, `mask` for ALOS PALSAR (layover, shadowing). `SCL` also masks thin cirrus; snow, water and other collections' cirrus are not masked. A mask coarser than the bands (the 20 m `SCL` under 10 m bands) masks them pixel by pixel. Off by default for hex and chip, on for stats. `mask_clouds=True` on a collection with no `mask_band` is an error; stats reads such a collection unmasked.
 - `max_cloud_pct`: drops a scene whose masked pixels are more than this percentage of its pixels with data in the area (each polygon on its own). Default 100 keeps every scene.
