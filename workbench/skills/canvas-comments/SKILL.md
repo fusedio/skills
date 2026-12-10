@@ -40,10 +40,10 @@ Every page also carries `can_comment`. When it is `false` you can read but not p
 ## Work through the open threads
 
 1. `list REF --status open`, following `next_cursor` until it is `null`.
-2. For each thread, read the whole discussion with `messages REF THREAD_ID`: later replies often change or narrow the request in the opening message.
+2. For each thread, read the whole discussion with `messages REF THREAD_ID`, following `next_cursor` until it is `null`: later replies often change or narrow the request in the opening message.
 3. Find what it is about from `anchor`:
    - `kind = "canvas"`: the canvas as a whole; the text says where.
-   - `kind = "node"`, `"fused-map"` or `"html-element"`: one node. `resolved_node_id` is the node it points to now (it can differ from `anchor.node_id` after the node was re-created); `anchor_label` is that node's title, else its `udfName`. Match it to the `[[canvas.nodes]]` entry whose `udfName` or `title` it equals; the code is the source file with that `udfName` as its stem (`.py`, `.json`, `.html`, …). `anchor.location` is the map point; `anchor.selector[0].value` is the XPath of the HTML element.
+   - `kind = "node"`, `"fused-map"` or `"html-element"`: one node. `resolved_node_id` is the node it points to now (it can differ from `anchor.node_id` after the node was re-created); `anchor_label` is that node's title when it has one, else its `udfName`. Find the `[[canvas.nodes]]` entries whose `title` equals it, and if there are none, those whose `udfName` equals it. Exactly one entry must match: the code is the source file with that entry's `udfName` as its stem (`.py`, `.json`, `.html`, …). If several entries match or none does, do not guess: ask in a reply which node is meant and leave the thread open. `anchor.location` is the map point; `anchor.selector[0].value` is the XPath of the HTML element.
    - `anchor_available = false`: the node is gone or ambiguous. Work from the text, or ask in a reply.
 4. Make the change the thread asks for, and check it as you would any other edit.
 5. `reply` with what you changed, then `resolve`. Do both only after the change is made.
