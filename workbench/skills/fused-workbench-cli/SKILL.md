@@ -131,6 +131,7 @@ Most canvas subcommands take a `CANVAS_REF` (name or ID) plus:
 | Subcommand | Args / notable options |
 | --- | --- |
 | `create NAME` | Create a new canvas |
+| `comments …` | `list`, `messages`, `targets`, `create`, `reply`, `resolve`, `reopen`, `edit`, `delete` — the canvas's comment threads, as JSON. See the `canvas-comments` skill. |
 | `delete CANVAS_REF` | `--id` |
 | `export CANVAS_REF` | `--output FILE` (required), `--team`, `--id` — downloads a zip bundle |
 | `list [CANVAS_REF]` | `--team`, `--id` — lists all, or shows one |
@@ -153,6 +154,7 @@ Most canvas subcommands take a `CANVAS_REF` (name or ID) plus:
 | Subcommand | Args / notable options |
 | --- | --- |
 | `create NAME` | Create a new canvas |
+| `comments …` | `list`, `messages`, `targets`, `create`, `reply`, `resolve`, `reopen`, `edit`, `delete` — the canvas's comment threads, as JSON. See the `canvas-comments` skill. |
 | `delete CANVAS_REF` | `--id` |
 | `export CANVAS_REF` | `--output FILE` (required), `--team`, `--id` — downloads a zip bundle |
 | `list [CANVAS_REF]` | `--team`, `--id` — lists all, or shows one |
