@@ -10,7 +10,7 @@ description: Read satellite and raster collections in a UDF with `fused.catalog`
 ```python
 fused.catalog.imagery(
     collection, bounds, time=None, bands=None, mask_clouds=None, h3_res=None, sql=None, *,
-    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, return_timings=False,
+    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, max_workers=1, return_timings=False,
 )
 ```
 
@@ -26,7 +26,7 @@ fused.catalog.imagery(
 
 ## Arguments
 
-- `bounds`: a box `(west, south, east, north)` in EPSG:4326, a shapely geometry or a GeoJSON geometry (at most 100,000 vertices). For several polygons, a GeoDataFrame, GeoSeries, list of shapely geometries or GeoJSON FeatureCollection (at most 4,096): every output then works per polygon. A frame in another CRS is reprojected to EPSG:4326 for the call and returned as given.
+- `bounds`: a box `(west, south, east, north)` in EPSG:4326, a shapely geometry or a GeoJSON geometry (at most 100,000 vertices). For several polygons, a GeoDataFrame, GeoSeries, list of shapely geometries or GeoJSON FeatureCollection: every output then works per polygon. Past 4,096 polygons or a few hundred thousand vertices, one call reads nearby polygons together in up to 100 requests, one at a time unless `max_workers` is raised; `max_workers=N` also splits polygons that would fit fewer requests into up to N requests run at once (not with `sql`). A frame in another CRS is reprojected to EPSG:4326 for the call and returned as given.
 - `time`: `"2025"`, `"2025-06"`, `"2025-06-03"`, `"2025-04/2025-09"` or a `(start, end)` pair with `None` for an open end; inclusive.
 - `mask_clouds`: masks cloud and cloud-shadow pixels by the collection's `mask_band`: `fmask` for HLS (cloud, adjacent to cloud, shadow), `SCL` for Sentinel-2 L2A, `qa_pixel` for Landsat Collection 2, `mask` for ALOS PALSAR (layover, shadowing). `SCL` also masks thin cirrus; snow, water and other collections' cirrus are not masked. A mask coarser than the bands (the 20 m `SCL` under 10 m bands) masks them pixel by pixel. Off by default for hex and chip, on for stats. `mask_clouds=True` on a collection with no `mask_band` is an error; stats reads such a collection unmasked.
 - `max_cloud_pct`: drops a scene whose masked pixels are more than this percentage of its pixels with data in the area (each polygon on its own). Default 100 keeps every scene.
@@ -137,6 +137,8 @@ On a canvas, the `analytics` widget runs this over an upstream node's polygons (
 - Without `time`, hex reads every date and has no `system_time_start` column.
 - Several polygons give a GeoDataFrame for every output: one row per polygon, in order, its own columns (a name clash gets `_input`), then each output column as a list. Each must be a Polygon: `explode()` multi-part ones first. `sql` there sees `system_index`, the polygon's position: keep it in the select to get the lists back per polygon; without it the result is one plain DataFrame.
 - Rows add up: one per cell per scene. Narrow `time`, use `composite`, or aggregate with `sql=` to stay inside the UDF time limit.
+- Each request must answer in 50 s (else `504 deadline`) and fit the reader's memory (else `413`). With `output="stats"` and a start date in `time`, one call cuts a long range where a `composite` period starts (never `"all"`) and widely spread fields into groups of nearby ones, and splits again a request the reader refuses, with the same result: 500 fields over two years (`day`) took 8 requests of at most 21 s, 200 fields over six years (`"all"`) 69 requests. Requests run one at a time unless `max_workers` is raised; inside a UDF (120 s) raise it for such calls (200 fields over six years: 90 s with 20, over 120 s with 10; 3,000 fields over three months: 18 s with 4, 25-52 s with 1).
+- One call sends at most 100 requests and returns every result at once in the calling process: past about 100,000 fields over a year, loop over groups of nearby fields and write each result out before the next.
 
 ## Rebuilding the index
 
