@@ -1,6 +1,6 @@
 ---
 name: fused-catalog
-description: Read satellite and raster collections in a UDF with `fused.catalog`. `fused.catalog.list()` lists the collections (Harmonized Landsat Sentinel-2 `hls2-s30` and `hls2-l30`, Landsat Collection 2, Sentinel-1 RTC, elevation, land cover and more) with their bands, date ranges, cadence, resolution, cloud mask band and whether they can be read; `fused.catalog.imagery()` reads one over a box, a geometry or a GeoDataFrame of polygons and dates as H3 cells (`output="hex"`), pixel chips (`output="chip"`) or zonal statistics per polygon (`output="stats"`), with cloud masking, a per-scene cloud limit and day, weekly, biweekly, monthly or yearly composites. Use when a UDF needs Sentinel-2 or Landsat reflectance, NDVI or another band index, a cloud-free composite, a per-field time series, or when code mentions `fused.catalog`.
+description: Read satellite and raster collections in a UDF with `fused.catalog`. `fused.catalog.list()` lists the collections (Harmonized Landsat Sentinel-2 `hls2-s30` and `hls2-l30`, Landsat Collection 2, Sentinel-1 RTC, elevation, land cover and more) with their bands, date ranges, cadence, resolution, cloud mask band and whether they can be read; `fused.catalog.imagery()` reads one over a box, a geometry or a GeoDataFrame of polygons and dates as H3 cells (`output="hex"`), pixel chips (`output="chip"`) or zonal statistics per polygon (`output="stats"`: mean, std, min, max, and the mode and pixel counts of land cover classes or of binned values), with cloud masking, a per-scene cloud limit and day, weekly, biweekly, monthly or yearly composites. Use when a UDF needs Sentinel-2 or Landsat reflectance, NDVI or another band index, a cloud-free composite, a per-field time series, or when code mentions `fused.catalog`.
 ---
 
 # Reading imagery with `fused.catalog`
@@ -10,7 +10,8 @@ description: Read satellite and raster collections in a UDF with `fused.catalog`
 ```python
 fused.catalog.imagery(
     collection, bounds, time=None, bands=None, mask_clouds=None, h3_res=None, sql=None, *,
-    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, return_timings=False,
+    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, bins=None, scale=True,
+    return_timings=False,
 )
 ```
 
@@ -27,7 +28,7 @@ fused.catalog.imagery(
 ## Arguments
 
 - `bounds`: a box `(west, south, east, north)` in EPSG:4326, a shapely geometry or a GeoJSON geometry (at most 100,000 vertices). For several polygons, a GeoDataFrame, GeoSeries, list of shapely geometries or GeoJSON FeatureCollection (at most 4,096): every output then works per polygon. A frame in another CRS is reprojected to EPSG:4326 for the call and returned as given.
-- `time`: `"2025"`, `"2025-06"`, `"2025-06-03"`, `"2025-04/2025-09"` or a `(start, end)` pair with `None` for an open end; inclusive.
+- `time`: `"2025"`, `"2025-06"`, `"2025-06-03"`, `"2025-04/2025-09"` or a `(start, end)` pair with `None` for an open end; inclusive. A yearly collection (one map a year dated 1 January, such as `usda-cdl`) gives every year the dates touch: `"2019-06-01/2021-06-01"` reads 2019, 2020 and 2021.
 - `mask_clouds`: masks cloud and cloud-shadow pixels by the collection's `mask_band`: `fmask` for HLS (cloud, adjacent to cloud, shadow), `SCL` for Sentinel-2 L2A, `qa_pixel` for Landsat Collection 2, `mask` for ALOS PALSAR (layover, shadowing). `SCL` also masks thin cirrus; snow, water and other collections' cirrus are not masked. A mask coarser than the bands (the 20 m `SCL` under 10 m bands) masks them pixel by pixel. Off by default for hex and chip, on for stats. `mask_clouds=True` on a collection with no `mask_band` is an error; stats reads such a collection unmasked.
 - `max_cloud_pct`: drops a scene whose masked pixels are more than this percentage of its pixels with data in the area (each polygon on its own). Default 100 keeps every scene.
 - `composite` and `reducer`: one value per period instead of per scene (see Composites).
@@ -86,7 +87,7 @@ def udf(bounds: fused.types.Bounds = [-95.32, 40.68, -95.30, 40.70]):
     )
 ```
 
-A one-row GeoDataFrame: `geometry`, then lists in date order: `system_time_start`, `n_px` (the polygon's pixels) and `<band>_<stat>` (NaN on a date with no clear pixel). Defaults: `composite="day"`, `reducer="median"`, `stats` of `"mean"`, `"std"`, `"min"`, `"max"`.
+A one-row GeoDataFrame: `geometry`, then lists in date order: `system_time_start`, `n_px` (the polygon's pixels) and `<band>_<stat>` (NaN on a date with no clear pixel), in physical units (reflectance from 0 to 1 here; `scale=False` keeps the stored values). Defaults: `composite="day"`, `reducer="median"`, `stats` of `"mean"`, `"std"`, `"min"`, `"max"`.
 
 Several polygons, one row each with the caller's columns:
 
@@ -110,6 +111,17 @@ def udf():
 ```
 
 The `explode` makes one row per field and date.
+
+`"mode"` and `"counts"` count pixel values; `<band>_counts` holds per date a list of `(value, pixels)` pairs, `dict()` makes it a mapping. Land cover classes:
+
+```python
+df = fused.catalog.imagery(
+    "usda-cdl", fields, time="2021", bands=["cropland"],
+    output="stats", stats=["mode", "counts"], reducer="last",
+)
+```
+
+`reducer="last"` keeps class codes whole (a median can average two into one the data does not have). For value bands such as reflectance pass `bins=20` (or `{"red": 20}`): each band gets one bin width for every polygon and date, a power of two in stored units, and each count is keyed by its bin's lower edge. `df.attrs["bin_width"]` gives the widths in the result's units, e.g. `{"red": 0.0128}`.
 
 On a canvas, the `analytics` widget runs this over an upstream node's polygons (`json-ui-schemas`).
 
