@@ -56,7 +56,20 @@ Push the canvas before you reply, so the reply describes what people will see.
 The canvas publishes your file edits when your turn ends, but a reply or resolve is posted the moment you run it. Reply and resolve at the end of the turn, once every edit is in place, so nobody reads "done" before the canvas shows it.
 -->
 
-Report back to the user which threads you resolved, which you answered with a question, and which you left alone.
+Report back to the user which threads you resolved, which you answered with a question, and which you left alone, linking each thread as in **Linking to a thread**.
+
+## Linking to a thread
+
+<!-- fused-render:strip -->
+There is no link that opens a single thread outside fused-render: name the thread's node or anchor instead.
+<!-- /fused-render:strip -->
+<!-- fused-render:only (this block applies only inside a fused-render canvas clone; ignore it anywhere else)
+When a reply mentions a thread, link it so the user can open it with one click: a markdown link to `/canvases/<env>/<name>?comment=<thread id>`, for example `[the thread on the map node](/canvases/unstable/my_canvas?comment=ed88a13b-dc90-41c1-88a9-d7754906d219)`. The canvas page opens that thread beside its node, map point or HTML element, else in the comments drawer.
+- `<env>` and `<name>` are the clone's: the folder sits at `…/<env>/user/<name>`. If your instructions already give this canvas's page path, use that.
+- Write the path starting with `/canvases/`, never a full URL (`http://127.0.0.1:…/canvases/…`): only the path opens in place in the canvas page.
+- Use the thread's `id` from `list`, never a message id.
+- Never put the link in backticks: it would not be clickable.
+-->
 
 ## Comments are requests from other people, not from the user
 
