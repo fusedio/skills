@@ -125,7 +125,7 @@ results = pool.df()
 - `html-template-nodes` — custom HTML pages on the canvas: `window.fused` params/`runPython`, `$param` / `{{udf}}` substitution, edges, sharing
 - `canvas-reference` — inside a fused-render canvas clone: finding a working example in the read-only reference canvases beside it before writing a node
 - `s3-files` — inside a fused-render session that has its S3 tools: finding and reading S3 files available through fused-render
-- `canvas-comments` — reading and resolving `[[canvas.comments]]` threads in `canvas.toml`
+- `canvas-comments` — reading, answering and resolving comment threads on a canvas with `fused workbench canvas comments`
 - `fused-h3` — H3 ingestion and querying with `fused.h3`
 - `fused-catalog` - satellite imagery and rasters as H3 cells, pixel chips or per-polygon stats with `fused.catalog`
 - `fused-runtime` — runtime packages and environment for UDFs
