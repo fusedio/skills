@@ -87,7 +87,7 @@ def udf(bounds: fused.types.Bounds = [-95.32, 40.68, -95.30, 40.70]):
     )
 ```
 
-A one-row GeoDataFrame: `geometry`, then lists in date order: `system_time_start`, `n_px` (the polygon's pixels) and `<band>_<stat>` (NaN on a date with no clear pixel), in physical units (reflectance from 0 to 1 here; `scale=False` keeps the stored values). Defaults: `composite="day"`, `reducer="median"`, `stats` of `"mean"`, `"std"`, `"min"`, `"max"`.
+A one-row GeoDataFrame: `geometry`, then lists in date order: `system_time_start`, `n_px` (the polygon's pixels) and `<band>_<stat>` (NaN on a date with no clear pixel), in physical units (reflectance from 0 to 1 here; `scale=False` keeps the stored values). Defaults: `composite="day"`, `reducer="median"`, `stats` of `"mean"`, `"std"`, `"min"`, `"max"`; when every band read has classes (land cover, crop type), `reducer="last"` and `stats` of `"mode"`, `"counts"`.
 
 Several polygons, one row each with the caller's columns:
 
@@ -116,12 +116,11 @@ The `explode` makes one row per field and date.
 
 ```python
 df = fused.catalog.imagery(
-    "usda-cdl", fields, time="2021", bands=["cropland"],
-    output="stats", stats=["mode", "counts"], reducer="last",
+    "usda-cdl", fields, time="2021", bands=["cropland"], output="stats",
 )
 ```
 
-`reducer="last"` keeps class codes whole (a median can average two into one the data does not have). For value bands such as reflectance pass `bins=20` (or `{"red": 20}`): each band gets one bin width for every polygon and date, a power of two in stored units, and each count is keyed by its bin's lower edge. `df.attrs["bin_width"]` gives the widths in the result's units, e.g. `{"red": 0.0128}`.
+Class bands get `stats=["mode", "counts"]` and `reducer="last"` by default (a median can average two codes into one the data does not have), and their codes come back as `int`. A read that mixes in value bands (`esa-worldcover` without `bands=["map"]`) keeps the value defaults. For value bands such as reflectance pass `bins=20` (or `{"red": 20}`): each band gets one bin width for every polygon and date, a power of two in stored units, and each count is keyed by its bin's lower edge. `df.attrs["bin_width"]` gives the widths in the result's units, e.g. `{"red": 0.0128}`.
 
 On a canvas, the `analytics` widget runs this over an upstream node's polygons (`json-ui-schemas`).
 
@@ -139,7 +138,7 @@ On a canvas, the `analytics` widget runs this over an upstream node's polygons (
 | `"year"` | 1 January |
 | `"all"` | null |
 
-`reducer`: `"first"` (default) or `"last"` take all bands from one scene; `"median"` (stats default), `"mean"`, `"min"` and `"max"` combine each band. It needs `composite` except with stats. A scene counts only where every requested band is valid. With stats, `"none"` takes per date the scene whose tile holds most of the polygon.
+`reducer`: `"first"` (default) or `"last"` take all bands from one scene; `"median"` (stats default; `"last"` for class bands), `"mean"`, `"min"` and `"max"` combine each band. It needs `composite` except with stats. A scene counts only where every requested band is valid. With stats, `"none"` takes per date the scene whose tile holds most of the polygon.
 
 ## Gotchas
 
