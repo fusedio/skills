@@ -1082,7 +1082,7 @@ Interactive map with tile, UDF and SQL layers.
   "type": "object",
   "properties": {
     "basemap": {
-      "description": "Mapbox style URL (e.g. \"mapbox://styles/mapbox/dark-v11\", \"mapbox://styles/mapbox/light-v11\", \"mapbox://styles/mapbox/satellite-streets-v12\") or \"blank\" for a plain background. Omit it so the map follows the app light/dark theme; when the viewer picks a basemap in the switcher it is written into this prop, so only set it when a fixed basemap is wanted.",
+      "description": "The basemap: a Mapbox style URL (e.g. \"mapbox://styles/mapbox/dark-v11\", \"mapbox://styles/mapbox/light-v11\", \"mapbox://styles/mapbox/satellite-streets-v12\", \"mapbox://styles/mapbox/outdoors-v12\"), any MapLibre/Mapbox GL style.json URL (e.g. CARTO \"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json\"), or \"blank\" for a plain background. The Base map tab lists the defaults, Mapbox and CARTO styles with thumbnails. Raster tile services (Esri, OpenStreetMap, USGS, NASA GIBS) are layers, not basemaps: a raster layer with their tileUrl (Add layer \u2192 Base map layers). Omit it so the map follows the app light/dark theme; when the viewer picks a basemap in the switcher it is written into this prop, so only set it when a fixed basemap is wanted. basemapGroups apply to any GL style but Mapbox Standard.",
       "type": "string"
     },
     "basemapGroups": {
@@ -2973,7 +2973,7 @@ Interactive map with tile, UDF and SQL layers.
     },
     "showBasemapSwitcher": {
       "default": true,
-      "description": "Offer the dark/light/satellite basemap choice: the sidebar's Base map tab, or a floating toggle when showSidebar is false",
+      "description": "Offer the basemap choice (the basemap catalog, with thumbnails and a search): the sidebar's Base map tab, or a floating toggle when showSidebar is false",
       "type": "boolean"
     },
     "showLegend": {
