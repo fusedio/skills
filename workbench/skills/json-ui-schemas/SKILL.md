@@ -1,6 +1,6 @@
 ---
 name: json-ui-schemas
-description: JSON schemas for Fused canvas UI widget components (text, text-input, button, dropdown, charts, maps, sql-table, form, transformer, etc.). Use when authoring or editing widget JSON files (e.g. `widget_*.json` in canvas directories), validating widget props, or answering questions about which fields a given widget type accepts.
+description: JSON schemas for Fused canvas UI widget components (text, text-input, button, dropdown, charts, maps, sql-table, sql-query, form, transformer, etc.). Use when authoring or editing widget JSON files (e.g. `widget_*.json` in canvas directories), validating widget props, or answering questions about which fields a given widget type accepts.
 ---
 
 # Fused JSON UI widget schemas
@@ -31,14 +31,14 @@ Every widget in a JSON UI file follows this envelope:
     /* ALL component properties go here: value, sql, param, style, label, chart options, etc. */
   },
   "children": [
-    /* child widget nodes — only valid for container types: div, form, sql-runner, h3-query */
+    /* child widget nodes — only valid for container types: div, form, sql-runner, sql-query, h3-query */
   ]
 }
 ```
 
 **Critical rules:**
 - ALL component properties (`value`, `sql`, `param`, `style`, `label`, chart options, etc.) MUST be nested under `"props"`. Never place them directly on the node object.
-- `"children"` is an array of widget nodes. Only container types (`div`, `form`, `sql-runner`, `h3-query`) accept children. Omit it for leaf widgets.
+- `"children"` is an array of widget nodes. Only container types (`div`, `form`, `sql-runner`, `sql-query`, `h3-query`) accept children. Omit it for leaf widgets.
 - The top-level JSON UI file is itself a widget node (typically a root `div`).
 
 **Minimal correct example:**
@@ -78,7 +78,7 @@ Every widget in a JSON UI file follows this envelope:
 
 Input widgets set canvas params (edge: widget → UDF). Output widgets show a UDF result (edge: UDF → widget).
 
-- **Containers:** `div`, `form`, `sql-runner`, `h3-query` (children: yes)
+- **Containers:** `div`, `form`, `sql-runner`, `sql-query`, `h3-query` (children: yes)
 - **Input:** `text-input`, `text-area`, `number-input`, `datetime-input`, `camera-input`, `color-input`, `dropdown`, `slider`, `button`, `code-editor`, `gallery-input`, `file-upload`, `map-bounds`, `map-h3`
 - **Output, display:** `text`, `image`, `video`, `metric`, `iframe`, `html`, `pdf-gallery-viewer`
 - **Output, charts:** `bar-chart`, `line-chart`, `stacked-bar-chart`, `stacked-area-chart`, `scatter-chart`, `donut-chart`, `heatmap-chart`
@@ -130,6 +130,38 @@ A `sql-runner` names one SQL result. Its SQL can read several UDFs, and runners 
 - The canvas edge (`["my_udf", "widget_node"]`) must also exist in `canvas.toml` for the UDF to be reachable at runtime.
 - **The source UDF must have `visible = true` in `canvas.toml`.** Hidden nodes (`visible = false`) do not execute on canvas load and have no cached result. Referencing them in `sql-runner` will fail with: `UDF 'my_udf' has no cached result. Run the UDF first.`
 
+## `sql-query`: SQL over S3 and canvas UDFs, run by Fused
+
+One DuckDB query that Fused runs, not the browser. The result lands in the browser's DuckDB and is published as `{{name}}`, like a `sql-runner` result. It shows nothing itself: put the rows on screen with a SQL widget or a `fused-map` layer. Readers: any SQL widget or `fused-map` in the same node (child or sibling), or on a node with an edge from this node.
+
+```json
+{
+  "type": "sql-query",
+  "props": {
+    "name": "top_sales",
+    "sql": "SELECT region, sum(amount) AS total FROM {{sales}} WHERE year = $year GROUP BY 1 ORDER BY 2 DESC",
+    "params": { "year": "$year" },
+    "limit": 100
+  },
+  "children": [
+    { "type": "sql-table", "props": { "sql": "SELECT * FROM {{top_sales}}" } }
+  ]
+}
+```
+
+- Sources in `sql`: a quoted `s3://` path (a file, a glob, or a folder ending in `/`, as in `fused.query_sql`; see the `fused-sql` skill), or a canvas UDF written `{{udf}}` or `{{udf?key=value}}`. A UDF runs once and its result is read in ranges, so filtering one column of a large result does not download all of it.
+- `$name` placeholders in `sql` take their values from `params`, not straight from canvas params. A `params` value may be a `$param` reference (`"year": "$year"`). The query waits until every referenced param has a value and runs again when one changes.
+- `limit` caps the rows returned, at most 10,000, and accepts a `$param`.
+- It works in the owner's own canvas, shared or not, and on a share link for viewers who are not signed in. In the owner's view UDFs run as the owner; on a share link they run as the shared canvas does.
+
+Choosing between the three named sources:
+
+| Use | When |
+|---|---|
+| `sql-runner` | The UDF already ran for the canvas and its result is small enough for the browser. Runs in the browser's DuckDB. |
+| `sql-query` | The data is large (S3 parquet, or a big UDF result) and the query filters or aggregates it, or the widget must work on a share link. Runs in Fused, returns only the result rows. |
+| `h3-query` | An indexed H3 dataset, read by cell, area and time. |
+
 ## `h3-query`: an indexed H3 dataset query as a named SQL source
 
 One `GET /h3/query` (or any endpoint speaking its parameters), its Parquet result landed in the browser's DuckDB and published as `{{name}}`, exactly like a `sql-runner` result. It shows nothing itself: put the rows on screen with a SQL widget (`sql-table`, a chart, `metric`) or a `fused-map` layer, and one `h3-query` can feed several. Readers: any SQL widget or `fused-map` in the same node (child or sibling), or on a node with an edge from this node.
@@ -168,8 +200,8 @@ A layer can draw the rows a canvas SQL source already holds instead of running a
   "style": { "fillColor": { "type": "continuous", "attr": "temp" } } }
 ```
 
-- `{{name}}` is an `h3-query` or `sql-runner` widget's `name`, or another map's layer id. The layer draws its rows as they are and draws again when the source is published again; panning does not refetch.
-- Edge: from the publishing node to the map's node. The workbench adds it for an `h3-query` or `sql-runner` name; add it yourself for another map's layer id.
+- `{{name}}` is an `h3-query`, `sql-query` or `sql-runner` widget's `name`, or another map's layer id. The layer draws its rows as they are and draws again when the source is published again; panning does not refetch.
+- Edge: from the publishing node to the map's node. The workbench adds it for an `h3-query`, `sql-query` or `sql-runner` name; add it yourself for another map's layer id.
 - `data` is otherwise inline GeoJSON. `sql` may be added on top (`{{source}}` or `{{h3_rows}}` reads the rows). Row layers only (`geojson`, `h3`, `scatterplot`, `heatmap`, `arc`, or `type` omitted); not with `tile`, `udf` or `tileUrl`, nor on `raster`, `mvt`, `fused-hex`.
 - A layer other than `fused-hex` with no `data`, `sql`, `udf` or `tileUrl` is an error and never drawn.
 

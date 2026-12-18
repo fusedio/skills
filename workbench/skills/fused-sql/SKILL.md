@@ -1,6 +1,6 @@
 ---
 name: fused-sql
-description: Run DuckDB SQL over parquet in S3 without writing a UDF, with `fused.query_sql` (any query, sources named as quoted `s3://` or `https://` paths), `fused.query_chunks` (SQL over chosen row groups or byte ranges, as table `df`, with `fused.read_footer` to skip footer lookups in a fan-out), and `fused.table.index` / `fused.table.query` (index a folder of parquet once, then read rows by bbox and filters, with optional SQL). Covers the spatial (`ST_*`) and H3 functions, GeoDataFrame results, size and time limits, and which call to pick. Use when asked to count, aggregate, filter, sample or profile parquet in S3, to query a table by bounding box, when `fused.h3.query` needs a filter it has no parameter for, or when code mentions `query_sql`, `query_chunks`, `read_footer` or `fused.table`.
+description: Run DuckDB SQL over parquet in S3 without writing a UDF, with `fused.query_sql` (any query, sources named as quoted `s3://` or `https://` paths), `fused.query_chunks` (SQL over chosen row groups or byte ranges, as table `df`, with `fused.read_footer` to skip footer lookups in a fan-out), and `fused.table.index` / `fused.table.query` (index a folder of parquet once, then read rows by bbox and filters, with optional SQL). Covers the spatial (`ST_*`) and H3 functions, GeoDataFrame results, size and time limits, and which call to pick. Use when asked to count, aggregate, filter, sample or profile parquet in S3, to query a table by bounding box, when `fused.h3.query` needs a filter it has no parameter for, when a canvas widget needs this SQL without Python (the `sql-query` widget), or when code mentions `query_sql`, `query_chunks`, `read_footer` or `fused.table`.
 ---
 
 # SQL over S3 parquet: `fused.query_sql`, `fused.query_chunks`, `fused.table`
@@ -12,6 +12,7 @@ These calls send DuckDB SQL to Fused, which reads only the byte ranges it needs 
 | Any query over parquet files or folders you can name | `fused.query_sql(sql)` |
 | A query over row groups or byte ranges you already picked (fan-out over a big file) | `fused.query_chunks(data, sql, footers=None)` |
 | Rows of one table inside a bbox and/or matching filters, read many times | `fused.table.index(path)` once, then `fused.table.query(path, bbox, ...)` |
+| The same SQL from a canvas widget, with no Python, also on a share link | a `sql-query` widget (see `json-ui-schemas`); its SQL can also read canvas UDFs as `{{udf}}` |
 | Rows of an H3 hex dataset by cell, point, bbox or time | `fused.h3.query` (see `fused-h3`); it has no `sql` parameter, so use `query_sql` over the dataset's parquet for other filters |
 
 Every call returns a **GeoDataFrame** when the result has a geometry column and a **DataFrame** otherwise. A query with no rows returns an empty DataFrame **with no columns**, so check `df.empty` before you index columns.
