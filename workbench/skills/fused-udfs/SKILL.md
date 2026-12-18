@@ -22,6 +22,7 @@ Reference docs.fused.io for the most up-to-date information.
 - **H3 ingestion and query** (`fused.h3.partition`, `index`, `query`, ERA5/GridMET hex datasets): use the `fused-h3` skill. The published H3 pages describe only the older APIs.
 - **Satellite imagery and rasters** (`fused.catalog.list`, `fused.catalog.imagery`: Sentinel-2/Landsat as H3 cells, pixel chips or per-polygon stats): use the `fused-catalog` skill.
 - **Team-built `fused.beta` methods** (calling a Fused team or beta UDF from Python, the CLI or HTTP): use the `fused-beta` skill.
+- **SQL over S3 parquet without a UDF** (`fused.query_sql`, `fused.query_chunks`, `fused.table.query`): use the `fused-sql` skill.
 - **What a UDF can import** (packages, versions, binaries, DuckDB extensions): use the `fused-runtime` skill. The published Dependencies page has stale versions.
 
 ## Function Structure & Decorators
