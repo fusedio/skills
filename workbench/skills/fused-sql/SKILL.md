@@ -1,28 +1,28 @@
 ---
 name: fused-sql
-description: Run DuckDB SQL over parquet in S3 without writing a UDF, with `fused.query_sql` (any query, sources named as quoted `s3://` or `https://` paths), `fused.query_chunks` (SQL over chosen row groups or byte ranges, as table `df`, with `fused.read_footer` to skip footer lookups in a fan-out), and `fused.table.index` / `fused.table.query` (index a folder of parquet once, then read rows by bbox and filters, with optional SQL). Covers the spatial (`ST_*`) and H3 functions, GeoDataFrame results, size and time limits, and which call to pick. Use when asked to count, aggregate, filter, sample or profile parquet in S3, to query a table by bounding box, when `fused.h3.query` needs a filter it has no parameter for, when a canvas widget needs this SQL without Python (the `sql-query` widget), or when code mentions `query_sql`, `query_chunks`, `read_footer` or `fused.table`.
+description: Run DuckDB SQL over parquet in S3 without writing a UDF, with `fused.sql` (any query, sources named as quoted `s3://` or `https://` paths), `fused.query_chunks` (SQL over chosen row groups or byte ranges, as table `df`, with `fused.read_footer` to skip footer lookups in a fan-out), and `fused.table.index` / `fused.table.query` (index a folder of parquet once, then read rows by bbox and filters, with optional SQL). Covers the spatial (`ST_*`) and H3 functions, GeoDataFrame results, size and time limits, and which call to pick. Use when asked to count, aggregate, filter, sample or profile parquet in S3, to query a table by bounding box, when a canvas widget needs this SQL without Python (the `sql-query` widget), or when code mentions `fused.sql`, `query_sql` (the older, deprecated name of `fused.sql`), `query_chunks`, `read_footer` or `fused.table`.
 ---
 
-# SQL over S3 parquet: `fused.query_sql`, `fused.query_chunks`, `fused.table`
+# SQL over S3 parquet: `fused.sql`, `fused.query_chunks`, `fused.table`
 
 These calls send DuckDB SQL to Fused, which reads only the byte ranges it needs from S3 and returns the result as a DataFrame. They work from any Python session signed in to Fused (a notebook, a script, inside a UDF), and need no UDF, no instance and no local DuckDB. Requires `fused` 2.10 or later.
 
 | You want | Use |
 |---|---|
-| Any query over parquet files or folders you can name | `fused.query_sql(sql)` |
+| Any query over parquet files or folders you can name | `fused.sql(sql)` |
 | A query over row groups or byte ranges you already picked (fan-out over a big file) | `fused.query_chunks(data, sql, footers=None)` |
 | Rows of one table inside a bbox and/or matching filters, read many times | `fused.table.index(path)` once, then `fused.table.query(path, bbox, ...)` |
 | The same SQL from a canvas widget, with no Python, also on a share link | a `sql-query` widget (see `json-ui-schemas`); its SQL can also read canvas UDFs as `{{udf}}` |
-| Rows of an H3 hex dataset by cell, point, bbox or time | `fused.h3.query` (see `fused-h3`); it has no `sql` parameter, so use `query_sql` over the dataset's parquet for other filters |
+| Rows of an H3 hex dataset by cell, point, bbox or time | `fused.h3.query(..., sql=...)` (see `fused-h3`); `sql` runs over the matched rows as `df` for other filters or aggregates |
 
 Every call returns a **GeoDataFrame** when the result has a geometry column and a **DataFrame** otherwise. A query with no rows returns an empty DataFrame **with no columns**, so check `df.empty` before you index columns.
 
-## `fused.query_sql(sql)`
+## `fused.sql(sql)`
 
 ```python
 import fused
 
-df = fused.query_sql("""
+df = fused.sql("""
     SELECT complaint_type, count(*) AS n
     FROM 's3://my-bucket/nyc311/'
     GROUP BY 1 ORDER BY n DESC LIMIT 10
@@ -39,10 +39,10 @@ Profiling a dataset before writing a UDF:
 
 ```python
 path = "'s3://my-bucket/my-table/'"
-fused.query_sql(f"DESCRIBE SELECT * FROM {path}")                    # schema
-fused.query_sql(f"SELECT count(*) AS n FROM {path}")                 # row count
-fused.query_sql(f"SELECT * FROM {path} USING SAMPLE 100 ROWS")       # sample
-fused.query_sql(f"SELECT * FROM parquet_metadata({path}) LIMIT 20")  # row groups
+fused.sql(f"DESCRIBE SELECT * FROM {path}")                    # schema
+fused.sql(f"SELECT count(*) AS n FROM {path}")                 # row count
+fused.sql(f"SELECT * FROM {path} USING SAMPLE 100 ROWS")       # sample
+fused.sql(f"SELECT * FROM parquet_metadata({path}) LIMIT 20")  # row groups
 ```
 
 ## `fused.query_chunks(data, sql, footers=None)`
