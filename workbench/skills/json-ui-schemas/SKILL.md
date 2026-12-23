@@ -149,7 +149,7 @@ One DuckDB query that Fused runs, not the browser. The result lands in the brows
 }
 ```
 
-- Sources in `sql`: a quoted `s3://` path (a file, a glob, or a folder ending in `/`, as in `fused.query_sql`; see the `fused-sql` skill), or a canvas UDF written `{{udf}}` or `{{udf?key=value}}`. A UDF runs once and its result is read in ranges, so filtering one column of a large result does not download all of it.
+- Sources in `sql`: a quoted `s3://` path (a file, a glob, or a folder ending in `/`, as in `fused.sql`; see the `fused-sql` skill), or a canvas UDF written `{{udf}}` or `{{udf?key=value}}`. A UDF runs once and its result is read in ranges, so filtering one column of a large result does not download all of it.
 - `$name` placeholders in `sql` take their values from `params`, not straight from canvas params. A `params` value may be a `$param` reference (`"year": "$year"`). The query waits until every referenced param has a value and runs again when one changes.
 - `limit` caps the rows returned, at most 10,000, and accepts a `$param`.
 - It works in the owner's own canvas, shared or not, and on a share link for viewers who are not signed in. In the owner's view UDFs run as the owner; on a share link they run as the shared canvas does.

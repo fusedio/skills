@@ -354,6 +354,7 @@ df = fused.h3.query(
     partition_range=None,               # {"date": ("2050-01", None)}
     columns=None,                       # returns exactly these; list "hex" to keep it
     max_row_groups=None,                # page size, not a result limit
+    sql=None,                           # DuckDB over the result as table `df`
 )
 ```
 
@@ -361,7 +362,8 @@ df = fused.h3.query(
 - Reads your team's index of `path`, else the public one. The server returns a read plan and the rows are read in the calling process.
 - Give at most one spatial selector; none returns everything. A bbox keeps rows whose cell centre is inside, so the edge is accurate to one cell.
 - Date partitions match by overlap (`"2050-01"` matches every day in that month). A `partition_range` on the time column also narrows the time window.
-- Only space, time and partition values are filtered, and there is no `sql` parameter. Filter other columns on the returned DataFrame, or run DuckDB SQL over the dataset's parquet with `fused.query_sql` (see `fused-sql`).
+- Only space, time and partition values are filtered. For other filters or aggregates, pass `sql=`: a DuckDB query over the matched rows, as table `df`, run before the rows come back, e.g. `sql="SELECT hex, avg(tmax) AS tmax FROM df WHERE tmax > 300 GROUP BY 1"`. `fused.h3.query_grouped`, `fused.catalog.hex.query` and `fused.catalog.hex.query_grouped` take it too.
+- With `sql`: the result must fit in one page (up to `max_row_groups=4096`; a bigger one is refused with a 400, so narrow the area or time window), `base_url` must be unset, `format` must be parquet, and `query_grouped` takes at most 100 areas. With no matching rows, `query` returns an empty DataFrame without running the query.
 - There is no row cap, so **the whole result is held in memory**, and a result too big for the instance fails the job. Split the area or time window into narrower queries (fan out with `fused.submit`). Row order is not defined.
 
 | Error | Meaning |
