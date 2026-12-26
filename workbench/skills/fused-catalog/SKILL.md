@@ -10,7 +10,7 @@ description: Read satellite and raster collections in a UDF with `fused.catalog`
 ```python
 fused.catalog.imagery(
     collection, bounds, time=None, bands=None, mask_clouds=None, h3_res=None, sql=None, *,
-    max_cloud_pct=100, composite=None, reducer=None, output="hex", stats=None, bins=None, scale=True,
+    max_cloud_pct=100, composite=None, reducer=None, every=None, output="hex", stats=None, bins=None, scale=True,
     return_timings=False,
 )
 ```
@@ -22,6 +22,7 @@ fused.catalog.imagery(
 - `hls2-s30` (Sentinel-2) and `hls2-l30` (Landsat): 30 m, bands such as `red`, `green`, `blue`, `nir`, `swir1`, `swir2` as int16 reflectance scaled by 10,000 (-9999 no data), plus the `fmask` cloud mask.
 - Sentinel-2 L2A reflectance is int16 scaled by 10,000 with -9999 for no data, the same in every scene whatever its processing baseline (the baseline offset is already removed).
 - Every band of a scene comes on one pixel grid, its finest band's: a coarser band (Sentinel-2's 20 m bands next to its 10 m ones) is sampled at each pixel centre.
+- `goes-east-mcmipc` (16 bands, 2 km) and `goes-east-cmipc` (each band at full resolution): the contiguous US every 5 minutes. `time` needs a start and takes UTC times of day; with an open end it reads up to the newest scan, a few minutes old: `time=("2026-12-26T06:00Z", None)`. A UDF that reads the latest scans needs `@fused.udf(cache_max_age="5m")`, or it keeps returning its first result.
 - Always pass `bands=`: the default is every band of the scenes found, sorted by name, the mask band and view angles included. The result has exactly the bands asked as columns, even when no scene is found. A band of a multi-band file is asked as `"<asset>_b<k>"` (from 1); the asset name alone, or a number the file does not have, is refused with the names to use.
 - Elevation, land cover and other rasters read the same way: `fused.catalog.imagery("cop-dem-glo-30", bounds)` returns `hex`, `data`.
 
@@ -31,6 +32,7 @@ fused.catalog.imagery(
 - `time`: `"2025"`, `"2025-06"`, `"2025-06-03"`, `"2025-04/2025-09"` or a `(start, end)` pair with `None` for an open end; inclusive. A yearly collection (one map a year dated 1 January, such as `usda-cdl`) gives every year the dates touch: `"2019-06-01/2021-06-01"` reads 2019, 2020 and 2021.
 - `mask_clouds`: masks cloud and cloud-shadow pixels by the collection's `mask_band`: `fmask` for HLS (cloud, adjacent to cloud, shadow), `SCL` for Sentinel-2 L2A, `qa_pixel` for Landsat Collection 2, `mask` for ALOS PALSAR (layover, shadowing). `SCL` also masks thin cirrus; snow, water and other collections' cirrus are not masked. A mask coarser than the bands (the 20 m `SCL` under 10 m bands) masks them pixel by pixel. Off by default for hex and chip, on for stats. `mask_clouds=True` on a collection with no `mask_band` is an error; stats reads such a collection unmasked.
 - `max_cloud_pct`: drops a scene whose masked pixels are more than this percentage of its pixels with data in the area (each polygon on its own). Default 100 keeps every scene.
+- `every`: only the earliest pass over each tile in each step, such as `"30min"`, `"6h"` or `"7d"`, counted from the start of `time`. Not with `max_cloud_pct`.
 - `composite` and `reducer`: one value per period instead of per scene (see Composites).
 - `sql`: DuckDB over the result (table `df`) before it is returned, e.g. `sql="select system_time_start, avg(nir) nir from df group by 1"`.
 
@@ -152,7 +154,7 @@ On a canvas, the `analytics` widget runs this over an upstream node's polygons (
 
 ## Rebuilding the index
 
-New imagery shows up in `list()` and `imagery()` only after the catalog's index is rebuilt. Only platform administrators can run or read it; anyone else gets an error.
+New imagery, except GOES-East's, shows up in `list()` and `imagery()` only after the catalog's index is rebuilt. Only platform administrators can run or read it; anyone else gets an error.
 
 ```python
 run = fused.catalog.index()        # starts a run and returns at once
